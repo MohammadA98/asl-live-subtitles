@@ -153,11 +153,14 @@ class HandTracker:
 
 def list_cameras(max_index: int = 8) -> List[int]:
     """Probe camera indices that actually open."""
+    import sys
+
     import cv2
 
+    backend = cv2.CAP_DSHOW if sys.platform.startswith("win") else cv2.CAP_ANY
     found = []
     for i in range(max_index):
-        cap = cv2.VideoCapture(i)
+        cap = cv2.VideoCapture(i, backend)
         if cap is not None and cap.isOpened():
             ok, _ = cap.read()
             if ok:

@@ -6,6 +6,7 @@ and caption updates through thread-safe callbacks.
 
 from __future__ import annotations
 
+import sys
 import threading
 import time
 import traceback
@@ -21,6 +22,28 @@ from asl_subtitles.overlay import OverlayStyle, draw_status, draw_subtitles
 from asl_subtitles.subtitles import SubtitleConfig, SubtitleEngine
 from asl_subtitles.tracking import HandTracker
 from asl_subtitles.virtual_camera import VirtualCamera
+
+
+def open_camera(index: int, width: int, height: int):
+    """Open a camera, trying multiple backends.
+
+    Windows' default MSMF backend frequently opens the device but never
+    delivers frames; DirectShow is far more reliable, so try it first.
+    """
+    if sys.platform.startswith("win"):
+        backends = [cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY]
+    else:
+        backends = [cv2.CAP_ANY]
+    for backend in backends:
+        cap = cv2.VideoCapture(index, backend)
+        if cap.isOpened():
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+            ok, frame = cap.read()
+            if ok and frame is not None:
+                return cap
+        cap.release()
+    return None
 
 
 class Pipeline:
@@ -95,13 +118,18 @@ class Pipeline:
         cap = None
         tracker = None
         try:
-            cap = cv2.VideoCapture(cfg.camera_index)
-            cap.set(cv2.CAP_PROP_FRAME_WIDTH, cfg.width)
-            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cfg.height)
-            if not cap.isOpened():
-                raise RuntimeError(f"Could not open camera {cfg.camera_index}")
+            self._status("Opening camera…")
+            cap = open_camera(cfg.camera_index, cfg.width, cfg.height)
+            if cap is None:
+                raise RuntimeError(
+                    f"Camera {cfg.camera_index} opened no video. Try another "
+                    "camera index in Settings, close apps that may be using "
+                    "the camera, and check Windows Settings > Privacy & "
+                    "security > Camera (allow desktop apps)."
+                )
 
             tracker = HandTracker(max_hands=cfg.max_hands)
+            self._status("Camera running.")
 
             if cfg.virtual_camera:
                 self.vcam = VirtualCamera(cfg.width, cfg.height, cfg.fps)
@@ -112,12 +140,18 @@ class Pipeline:
                     self._status(f"Virtual camera: {self.vcam.device_name}")
 
             frame_interval = 1.0 / max(cfg.fps, 1)
+            failed_reads = 0
             while not self._stop.is_set():
                 t0 = time.monotonic()
                 ok, frame = cap.read()
                 if not ok:
+                    failed_reads += 1
+                    if failed_reads == 40:
+                        self._status("Camera stopped sending frames — is "
+                                     "another app using it?")
                     time.sleep(0.05)
                     continue
+                failed_reads = 0
                 if cfg.mirror:
                     frame = cv2.flip(frame, 1)
 
