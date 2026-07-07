@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "asl-live-subtitles"
+version = "0.1.0"
+description = "Real-time ASL fingerspelling to subtitles, streamed to Zoom/Discord/Meet through a virtual camera. 100% local, no external APIs."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Mohammad", email = "abubata98@gmail.com" }]
+requires-python = ">=3.9,<3.13"
+keywords = ["asl", "sign-language", "accessibility", "computer-vision", "subtitles", "virtual-camera", "mediapipe"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Video :: Capture",
+    "Topic :: Adaptive Technologies",
+]
+dependencies = [
+    "numpy>=1.24",
+    "opencv-python>=4.8",
+    "mediapipe>=0.10.9",
+    "pyvirtualcam>=0.11",
+    "customtkinter>=5.2",
+    "Pillow>=10.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "ruff>=0.4"]
+
+[project.scripts]
+asl-subtitles = "asl_subtitles.cli:main"
+asl-subtitles-gui = "asl_subtitles.app:main"
+
+[project.urls]
+Homepage = "https://github.com/MohammadA98/asl-live-subtitles"
+Issues = "https://github.com/MohammadA98/asl-live-subtitles/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+asl_subtitles = ["data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
