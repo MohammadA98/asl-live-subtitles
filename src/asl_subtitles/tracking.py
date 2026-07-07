@@ -49,7 +49,15 @@ def _model_path():
 
 
 def ensure_model() -> str:
-    """Download the hand landmark model once; afterwards fully offline."""
+    """Locate the hand landmark model; fully offline when bundled."""
+    try:  # bundled with the package (default)
+        from importlib import resources
+
+        bundled = resources.files("asl_subtitles") / "data" / "hand_landmarker.task"
+        if bundled.is_file():
+            return str(bundled)
+    except Exception:
+        pass
     path = _model_path()
     if not path.exists() or path.stat().st_size < 1_000_000:
         print("Downloading hand tracking model (one time, ~8 MB)...")

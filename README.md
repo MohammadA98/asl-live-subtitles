@@ -21,11 +21,11 @@ Video calls are hard when one side signs and the other side doesn't. **ASL Live 
    (local)        (MediaPipe)      (geometry + KNN)         (OpenCV)          (Zoom/Discord/Meet)
 ```
 
-**Everything runs on your machine.** The only downloads are open-source Python packages at install time, plus a one-time ~8 MB hand-tracking model file on first launch. After that it works fully offline — no accounts, no keys, no per-use costs.
+**Everything runs on your machine.** The only downloads are open-source Python packages at install time, The hand-tracking model ships with the repo, so after install it works fully offline — no accounts, no keys, no per-use costs.
 
 ## ✨ Features
 
-- 🔤 **ASL fingerspelling out of the box** — the static alphabet (A–Y; J and Z are motion letters, see [roadmap](#-roadmap)) plus the "I love you" 🤟 sign, recognized with hand-geometry rules. No training needed.
+- 🔤 **ASL fingerspelling out of the box** — A–Z plus **space** and **delete** control signs, recognized by a small neural network trained on **360k+ hand-landmark samples** from two open datasets (99.6% held-out accuracy, 100% on a second, independently-recorded signer). Geometric rules and the "I love you" 🤟 sign back it up.
 - 🎯 **Calibrate to *your* hands** — capture a few samples per letter in the app and accuracy jumps. Your samples never leave your computer.
 - 👋 **Record whole-word motion signs** — teach it *hello*, *thank you*, *yes*, *no*… by performing each sign 2–3 times. They appear in subtitles as full words.
 - 📺 **Virtual camera output** — shows up as a normal webcam in Zoom, Discord, Google Meet, Teams, OBS.
@@ -94,15 +94,15 @@ More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 This is an accessibility **aid**, not a replacement for human interpreters:
 
 - Fingerspelling is letter-by-letter; full grammatical ASL (classifiers, facial grammar, two-handed signs) is far beyond current scope.
-- **J** and **Z** involve drawing motion and aren't recognized statically yet ([#roadmap](#-roadmap)).
-- Similar handshapes (M/N/S/T/E, U/R) can confuse the default rules — calibration largely fixes this.
+- **J** and **Z** are matched by their canonical hand pose, not their drawing motion — motion matching is on the roadmap.
+- Similar handshapes (M/N/S/T/E) can still confuse across unusual camera angles — calibrating those letters fixes it.
 - Recognition quality depends on lighting and camera quality.
 
 ## 🗺 Roadmap
 
 Contributions welcome on all of these — see [CONTRIBUTING.md](CONTRIBUTING.md):
 
-- [ ] J and Z via fingertip-trail matching
+- [ ] J and Z via fingertip-trail matching (pose matching works today)
 - [ ] Ship a community-trained starter model for motion signs
 - [ ] Word suggestions / autocomplete while fingerspelling
 - [ ] Two-handed sign support

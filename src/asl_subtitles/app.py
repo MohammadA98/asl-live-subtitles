@@ -22,7 +22,7 @@ from asl_subtitles.config import CALIBRATION_PATH, SIGNS_PATH, AppConfig
 from asl_subtitles.motion import MotionSignMatcher
 from asl_subtitles import features as F
 
-_LETTERS = [c for c in string.ascii_uppercase if c not in ("J", "Z")] + ["I love you"]
+_LETTERS = list(string.ascii_uppercase) + ["space", "del", "I love you"]
 
 
 def main() -> None:

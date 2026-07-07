@@ -43,7 +43,7 @@ Issues = "https://github.com/MohammadA98/asl-live-subtitles/issues"
 where = ["src"]
 
 [tool.setuptools.package-data]
-asl_subtitles = ["data/*.json"]
+asl_subtitles = ["data/*.json", "data/*.task"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

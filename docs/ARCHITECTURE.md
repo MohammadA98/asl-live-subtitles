@@ -56,11 +56,19 @@ letters become refractory (double letters need a longer deliberate hold);
 `space_frames` frames without a hand ends the word. Motion signs commit
 immediately but respect a cooldown.
 
+## Built-in neural model
+
+`NeuralClassifier` is a 63→128→64→28 MLP trained with
+`training/train_from_dataset.py` on ~360k augmented samples from two open
+datasets (mirror, rotation, scale and noise augmentation for cross-signer
+robustness). Inference is a couple of NumPy matmuls (~microseconds); weights
+ship as 168 KB of JSON — no runtime ML framework needed. Engine priority:
+confident user KNN > neural (with a geometric C/O backstop) > geometric rules.
+
 ## Why these choices
 
-- **No neural network shipped**: rules + personal KNN keep the repo tiny,
-  fully inspectable, offline, and trainable by end users in seconds. A learned
-  model can slot behind the same `predict(lm) -> Prediction` interface later.
+- **No ML framework at runtime**: JSON weights + NumPy matmuls keep installs
+  small and the model fully inspectable; sklearn is only needed to retrain.
 - **mediapipe isolated in `tracking.py`**: all math modules are pure NumPy and
   unit-testable in CI without camera or GPU.
 - **pyvirtualcam**: rides the OBS driver (Windows/macOS) or v4l2loopback

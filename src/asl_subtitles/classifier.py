@@ -2,16 +2,20 @@
 
 Two engines that cooperate:
 
-1. ``GeometricClassifier`` — hand-written rules for the static ASL alphabet
-   (A–Y, excluding motion letters J and Z) plus the "I love you" sign.
-   Works out of the box with zero training data.
+1. ``NeuralClassifier`` — a small MLP (pure-NumPy inference) trained on
+   360k+ landmark samples from two open datasets (see ``training/``).
+   Covers A–Z plus "space" and "del" control signs. This is the default
+   engine.
 
 2. ``KnnClassifier`` — nearest-neighbor matching against samples the user
-   records via the Calibration tab (or ``training/collect_data.py``).
-   When calibrated it takes priority, because samples of *your* hand beat
-   generic rules.
+   records via the Calibration tab. When calibrated and confident it takes
+   priority, because samples of *your* hand beat any generic model.
 
-``HybridClassifier`` combines them.
+3. ``GeometricClassifier`` — hand-written rules for the static alphabet plus
+   the "I love you" sign. Fully transparent, needs no data; used as a
+   fallback and to resolve known confusion pairs (C/O).
+
+``HybridClassifier`` combines all three.
 """
 
 from __future__ import annotations
@@ -297,23 +301,102 @@ class KnnClassifier:
 
 
 # ---------------------------------------------------------------------------
+# Neural (built-in trained model)
+# ---------------------------------------------------------------------------
+
+class NeuralClassifier:
+    """Small MLP over normalized landmarks; inference is pure NumPy.
+
+    Trained by ``training/train_from_dataset.py`` on two open datasets
+    (~360k samples after augmentation) and shipped as JSON weights in
+    ``asl_subtitles/data/fingerspelling_model.json``.
+    """
+
+    def __init__(self, model_path: Optional[Path] = None,
+                 min_confidence: float = 0.6):
+        self.min_confidence = min_confidence
+        self.labels: List[str] = []
+        self._layers = []
+        self._loaded = False
+        try:
+            if model_path is None:
+                from importlib import resources
+
+                text = (resources.files("asl_subtitles") / "data"
+                        / "fingerspelling_model.json").read_text("utf-8")
+            else:
+                text = Path(model_path).read_text(encoding="utf-8")
+            m = json.loads(text)
+            self.labels = list(m["labels"])
+            self._mean = np.asarray(m["mean"])
+            self._scale = np.asarray(m["scale"])
+            self._layers = [(np.asarray(layer["W"]), np.asarray(layer["b"]))
+                            for layer in m["layers"]]
+            self._loaded = True
+        except Exception:
+            pass  # model file missing/corrupt -> other engines take over
+
+    @property
+    def available(self) -> bool:
+        return self._loaded
+
+    def predict(self, lm: np.ndarray, mirror_left: bool = False) -> Optional[Prediction]:
+        if not self._loaded:
+            return None
+        x = (F.feature_vector(lm, mirror_left) - self._mean) / self._scale
+        for W, b in self._layers[:-1]:
+            x = np.maximum(x @ W + b, 0.0)
+        W, b = self._layers[-1]
+        z = x @ W + b
+        p = np.exp(z - z.max())
+        p /= p.sum()
+        i = int(np.argmax(p))
+        conf = float(p[i])
+        if conf < self.min_confidence:
+            return None
+        return Prediction(self.labels[i], conf, "neural")
+
+
+# ---------------------------------------------------------------------------
 # Hybrid
 # ---------------------------------------------------------------------------
 
 class HybridClassifier:
-    """KNN (personal calibration) first, geometric rules as fallback."""
+    """Personal KNN calibration > trained neural model > geometric rules."""
 
     def __init__(self, calibration_path: Optional[Path] = None):
         self.geometric = GeometricClassifier()
+        self.neural = NeuralClassifier()
         self.knn = KnnClassifier()
         if calibration_path is not None:
             self.knn.load(calibration_path)
+
+    @staticmethod
+    def _c_o_backstop(lm: np.ndarray, pred: Prediction) -> Prediction:
+        """C and O are the classic cross-signer confusion pair; the actual
+        thumb–index gap separates them far more reliably than any learned
+        boundary (O: fingertips touch the thumb; C: an open gap)."""
+        if pred.label in ("C", "O"):
+            gap = F.tip_distance(lm, F.THUMB_TIP, F.INDEX_TIP)
+            label = "C" if gap >= 0.33 else "O"
+            if label != pred.label:
+                return Prediction(label, pred.confidence * 0.9, pred.source)
+        return pred
 
     def predict(self, lm: np.ndarray, mirror_left: bool = False) -> Optional[Prediction]:
         knn_pred = self.knn.predict(lm, mirror_left)
         if knn_pred is not None and knn_pred.confidence >= 0.8:
             return knn_pred
+
         geo_pred = self.geometric.predict(lm)
+        # "I love you" is not in the training data; trust the rules for it.
+        if geo_pred is not None and geo_pred.label == "I love you" \
+                and geo_pred.confidence >= 0.75:
+            return geo_pred
+
+        neural_pred = self.neural.predict(lm, mirror_left)
+        if neural_pred is not None:
+            return self._c_o_backstop(lm, neural_pred)
         if knn_pred is not None and geo_pred is not None:
             return knn_pred if knn_pred.confidence >= geo_pred.confidence else geo_pred
         return knn_pred or geo_pred

@@ -76,3 +76,19 @@ def test_transcript_capped():
     for ch in "ABCDEFGHIKLMNOPQRSTUVWXY":
         e.push_letter(ch)
     assert len(e.text) <= 10
+
+
+def test_space_and_del_control_signs():
+    e = make_engine(hold_frames=2)
+    for label in ("H", "H"):
+        e.push_letter(label)
+    for label in ("I", "I"):
+        e.push_letter(label)
+    for _ in range(2):
+        e.push_letter("space")
+    for _ in range(2):
+        e.push_letter("U")
+    assert e.text == "HI U"
+    for _ in range(2):
+        e.push_letter("del")
+    assert e.text == "HI"  # deleted 'U' and the space

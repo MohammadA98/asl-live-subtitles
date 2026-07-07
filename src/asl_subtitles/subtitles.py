@@ -128,7 +128,13 @@ class SubtitleEngine:
     # ------------------------------------------------------------------ internal
 
     def _commit(self, label: str) -> None:
-        if len(label) == 1:
+        if label == "del":  # control sign: delete last character
+            if self._chars:
+                self._chars.pop()
+                self._dirty = True
+        elif label == "space":  # control sign: word break
+            self._append(" ")
+        elif len(label) == 1:
             self._append(label)
         else:  # multi-char labels (e.g. "I love you") behave like words
             if self._chars and self._chars[-1] != " ":
